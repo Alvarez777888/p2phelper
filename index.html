@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P2P Helper — калькулятор арбитража</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#000;color:#fff;font:16px -apple-system,Roboto,"Segoe UI",sans-serif}
+main{max-width:480px;margin:auto;padding:0 14px 30px}
+header{display:flex;gap:14px;align-items:center;padding:16px;background:#1c1c1e;margin:0 -14px}
+h1{font-size:22px}.sub,small,label,.row span{color:#98989f}
+#status{margin-left:auto;font-size:13px;padding:6px 10px;border-radius:20px;background:#17321b;color:#5cd068}
+#status.err{background:#3a1d1b;color:#ff453a}
+.card{background:#1c1c1e;border-radius:16px;padding:16px;margin-top:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{background:#000;border-radius:12px;padding:12px}
+.box b{display:block;font-size:20px;margin-top:4px}
+label{display:block;font-size:14px;margin-bottom:6px}
+.field{margin-bottom:12px}
+input{width:100%;background:#000;color:#fff;border:2px solid #111;border-radius:14px;padding:14px;font-size:18px}
+input:not(:placeholder-shown){border-color:#2c5e30}
+input:focus{outline:2px solid #3d87f5}
+button{border:0;border-radius:14px;padding:15px;font:600 17px inherit;font-family:inherit;color:#fff;background:#2c2c2e;cursor:pointer}
+#calc{width:100%;margin-top:14px;background:#3d87f5;padding:18px}
+.green{background:#4caf50}.plus{color:#4caf50}.minus{color:#ff453a}
+.row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #2c2c2e}
+[hidden]{display:none!important}
+#auth{position:fixed;inset:0;background:#000;display:grid;place-content:center;gap:12px;padding:20px;grid-template-columns:minmax(0,360px)}
+nav button{padding:12px 4px;font-size:14px}
+nav .active,#periods .active{background:#3d87f5}
+#periods{display:flex;flex-wrap:wrap;gap:6px}
+#periods button{flex:1;padding:10px 6px;font-size:14px}
+#donut{width:240px;height:240px;border-radius:50%;margin:22px auto;display:grid;place-items:center}
+#donut>div{width:170px;height:170px;border-radius:50%;background:#1c1c1e;display:grid;place-content:center;text-align:center}
+#donut b{font-size:22px}
+</style>
+</head>
+<body>
+<div id="auth" hidden>
+  <h2>Вход в P2P Helper</h2>
+  <input id="email" type="email" placeholder="Почта" autocomplete="email">
+  <input id="pass" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password">
+  <button id="login" class="green">Войти</button>
+  <button id="signup">Зарегистрироваться</button>
+  <small id="msg"></small>
+</div>
+<main>
+<header>
+  <span style="font-size:34px">📊</span>
+  <div><h1>P2P Helper</h1><div class="sub">Калькулятор арбитража</div></div>
+  <div id="status">Загрузка…</div>
+  <button id="logout" style="padding:8px 10px;font-size:13px" hidden>Выйти</button>
+</header>
+<nav class="grid" style="margin-top:14px;grid-template-columns:repeat(3,1fr)">
+  <button id="nav-calc" class="active">🧮 Калькулятор</button>
+  <button id="nav-history">📋 История</button>
+  <button id="nav-income">💰 Доход</button>
+</nav>
+<div id="tab-calc">
+
+<section class="card">
+  <div class="grid" id="rates"></div>
+  <small id="date"></small>
+</section>
+
+<section class="card">
+  <div class="grid">
+    <div class="field"><label for="buy">💰 Цена покупки</label><input id="buy" inputmode="decimal" placeholder="0.00"></div>
+    <div class="field"><label for="sell">💸 Цена продажи</label><input id="sell" inputmode="decimal" placeholder="0.00"></div>
+  </div>
+  <div class="field"><label for="sum">💵 Сумма в фиате</label><input id="sum" inputmode="decimal" placeholder="0.00"></div>
+  <div class="grid">
+    <div><label for="kb">📉 Ком. покупки %</label><input id="kb" inputmode="decimal" placeholder="0.00"></div>
+    <div><label for="ks">📈 Ком. продажи %</label><input id="ks" inputmode="decimal" placeholder="0.00"></div>
+  </div>
+</section>
+
+<button id="calc">✅ Рассчитать</button>
+
+<section class="card" id="result" hidden>
+  <h2 id="title"></h2>
+  <small id="flow"></small>
+  <div class="grid" style="margin:14px 0">
+    <div class="box"><small>Спред</small><b id="spread"></b></div>
+    <div class="box"><small>Прибыль</small><b id="profit"></b></div>
+    <div class="box"><small>Куплено USDT</small><b id="usdt"></b></div>
+    <div class="box"><small>Доходность</small><b id="roi"></b></div>
+  </div>
+  <div class="row"><span>Потрачено</span><div id="spent"></div></div>
+  <div class="row"><span>Получено</span><div id="got"></div></div>
+  <button class="green" id="confirm" style="width:100%;margin-top:16px">✔️ Подтвердить сделку</button>
+  <div class="grid" style="margin-top:10px">
+    <button id="add">➕ В статистику</button>
+    <button id="reset">🔄 Сброс</button>
+  </div>
+</section>
+
+
+</div>
+
+<div id="tab-history" hidden>
+<section class="card" id="stats">
+  <div class="row"><span>Сделок</span><div id="count"></div></div>
+  <div class="row"><span>Общая прибыль</span><div id="total"></div></div>
+  <h3 style="margin-top:16px">История сделок</h3>
+  <div id="history"></div>
+  <button id="clear" style="width:100%;margin-top:12px">Очистить историю</button>
+</section>
+</div>
+
+<div id="tab-income" hidden>
+<section class="card">
+  <div id="periods">
+    <button data-p="today">Сегодня</button>
+    <button data-p="yesterday">Вчера</button>
+    <button data-p="week">Неделя</button>
+    <button data-p="month">Месяц</button>
+    <button data-p="year">Год</button>
+  </div>
+  <div id="donut"><div><small>Доход</small><b id="income"></b></div></div>
+  <div id="legend"></div>
+</section>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ===== ВСТАВЬТЕ СВОИ ДАННЫЕ ИЗ SUPABASE =====
+const SUPABASE_URL = '';   // https://xxxx.supabase.co
+const SUPABASE_KEY = '';   // publishable (anon) key, НЕ secret key
+const sb = SUPABASE_URL && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+let userId = null;
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 2) => n.toLocaleString('ru-RU', {minimumFractionDigits: d, maximumFractionDigits: d});
+const signed = n => (n > 0 ? '+' : '') + fmt(n);
+const num = id => parseFloat($(id).value.replace(/\s/g, '').replace(',', '.')) || 0;
+
+// ---------- Курсы ЦБ РФ ----------
+async function getJson(url) {
+  const r = await fetch(url, {cache: 'no-store'});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function loadRates() {
+  try {
+    let data, source = 'cbr.ru';
+    try {
+      data = await getJson('/api/rates');            // server.py берёт данные прямо с cbr.ru
+    } catch {
+      const j = await getJson('https://www.cbr-xml-daily.ru/daily_json.js'); // запасное зеркало
+      source = 'зеркало cbr-xml-daily.ru';
+      data = {date: new Date(j.Date).toLocaleDateString('ru-RU'), rates: {}};
+      for (const c of ['USD', 'CNY', 'KZT', 'THB'])
+        data.rates[c] = j.Valute[c].Value / j.Valute[c].Nominal;
+    }
+    const r = data.rates;
+    const cards = [
+      ['🇺🇸 1 доллар', fmt(r.USD) + ' ₽'],
+      ['🇨🇳 1 юань', fmt(r.CNY) + ' ₽'],
+      ['🇰🇿 100 тенге', fmt(r.KZT * 100) + ' ₽'],
+      ['🇹🇭 10 батов', fmt(r.THB * 10) + ' ₽'],
+      ['🇷🇺 100 рублей', fmt(100 / r.USD) + ' $']
+    ];
+    $('rates').innerHTML = cards.map(([n, v]) => `<div class="box"><small>${n}</small><b>${v}</b></div>`).join('');
+    $('date').textContent = `Курс ЦБ РФ на ${data.date}, источник: ${source}`;
+    $('status').textContent = '● Курсы загружены';
+    $('status').className = '';
+  } catch {
+    $('status').textContent = '⚠️ Курсы не загрузились';
+    $('status').className = 'err';
+  }
+}
+loadRates();
+setInterval(loadRates, 10 * 60 * 1000); // обновление каждые 10 минут
+
+// ---------- Калькулятор ----------
+let last = null;
+function calc() {
+  const buy = num('buy'), sell = num('sell'), sum = num('sum');
+  if (buy <= 0 || sell <= 0 || sum <= 0) {
+    $('result').hidden = false;
+    $('title').textContent = 'Заполните цены и сумму';
+    last = null;
+    return;
+  }
+  const usdt = sum / buy * (1 - num('kb') / 100);
+  const got = usdt * sell * (1 - num('ks') / 100);
+  const profit = got - sum, spread = (sell - buy) / buy * 100, roi = profit / sum * 100;
+  last = {buy, sell, sum, kb: num('kb'), ks: num('ks'), usdt, got, profit, roi};
+  $('result').hidden = false;
+  $('title').textContent = profit > 0 ? '🟢 Прибыльная сделка' : profit < 0 ? '🔴 Убыточная сделка' : '⚪ В ноль';
+  $('flow').textContent = `${fmt(sum)} → ${fmt(got)}`;
+  for (const [id, v, s] of [['spread', spread, '%'], ['profit', profit, ''], ['roi', roi, '%']]) {
+    $(id).textContent = signed(v) + s;
+    $(id).className = v < 0 ? 'minus' : 'plus';
+  }
+  $('usdt').textContent = fmt(usdt, 4);
+  $('spent').textContent = fmt(sum);
+  $('got').textContent = fmt(got);
+}
+
+// ---------- Статистика и история ----------
+let deals = [];
+if (!SUPABASE_URL) try { deals = JSON.parse(localStorage.getItem('history')) || []; } catch {}
+function showStats() {
+  if (!SUPABASE_URL) try { localStorage.setItem('history', JSON.stringify(deals)); } catch {}
+  $('count').textContent = deals.length;
+  $('total').textContent = signed(deals.reduce((a, d) => a + d.profit, 0));
+  $('history').innerHTML = deals.map((d, i) => `
+    <div class="box" style="margin-top:10px">
+      <small>✅ Сделка №${i + 1} завершена, ${d.time}</small>
+      <b class="${d.profit < 0 ? 'minus' : 'plus'}">${signed(d.profit)} (${signed(d.roi)}%)</b>
+      <div class="row"><span>Покупка / продажа</span><div>${fmt(d.buy)} / ${fmt(d.sell)}</div></div>
+      <div class="row"><span>Потрачено</span><div>${fmt(d.sum)}</div></div>
+      <div class="row"><span>Получено</span><div>${fmt(d.got)}</div></div>
+      <div class="row"><span>USDT</span><div>${fmt(d.usdt, 4)}</div></div>
+      <div class="row"><span>Комиссии</span><div>${fmt(d.kb)}% / ${fmt(d.ks)}%</div></div>
+    </div>`).reverse().join('') || '<small>Подтверждённых сделок пока нет</small>';
+}
+showStats();
+
+// ---------- Доход ----------
+var period;
+function dealDate(d) {
+  if (d.ts) return new Date(d.ts);
+  const [day, mo, y] = d.time.split(',')[0].split('.');
+  return new Date(y, mo - 1, day);
+}
+function drawIncome() {
+  const p = period || 'today';
+  const back = n => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - n); return x; };
+  const from = back({today: 0, yesterday: 1, week: 6, month: 29, year: 364}[p]);
+  const to = p === 'yesterday' ? back(0) : new Date(8640000000000000);
+  const groups = new Map();
+  let total = 0;
+  deals.forEach((d, i) => {
+    const t = dealDate(d);
+    if (t < from || t >= to) return;
+    const key = p === 'year' ? t.toLocaleDateString('ru-RU', {month: 'long', year: 'numeric'})
+      : p === 'week' || p === 'month' ? t.toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'})
+      : 'Сделка №' + (i + 1);
+    groups.set(key, (groups.get(key) || 0) + d.profit);
+    total += d.profit;
+  });
+  const color = i => `hsl(${(130 + i * 137) % 360} 60% 50%)`;
+  const plus = [...groups.values()].reduce((a, v) => a + Math.max(v, 0), 0);
+  let angle = 0;
+  const parts = [], rows = [];
+  [...groups].forEach(([name, v], i) => {
+    if (v > 0) {
+      const next = angle + v / plus * 360;
+      parts.push(`${color(i)} ${angle}deg ${next}deg`);
+      angle = next;
+    }
+    rows.push(`<div class="row"><span><i style="color:${v > 0 ? color(i) : '#ff453a'}">●</i> ${name}</span><div>${signed(v)}</div></div>`);
+  });
+  $('donut').style.background = parts.length ? `conic-gradient(${parts.join()})` : '#2c2c2e';
+  $('income').textContent = signed(total);
+  $('income').className = total < 0 ? 'minus' : 'plus';
+  $('legend').innerHTML = rows.join('') || '<small>За этот период сделок нет</small>';
+  document.querySelectorAll('#periods button').forEach(b => b.classList.toggle('active', b.dataset.p === p));
+}
+document.querySelectorAll('#periods button').forEach(b => b.onclick = () => { period = b.dataset.p; drawIncome(); });
+for (const tab of ['calc', 'history', 'income'])
+  $('nav-' + tab).onclick = () => {
+    for (const t of ['calc', 'history', 'income']) {
+      $('tab-' + t).hidden = t !== tab;
+      $('nav-' + t).classList.toggle('active', t === tab);
+    }
+    drawIncome();
+  };
+
+$('calc').onclick = calc;
+document.querySelectorAll('main input').forEach(i => i.oninput = () => { last = null; $('result').hidden = true; });
+$('confirm').onclick = async () => {
+  if (!last) return;
+  const deal = {...last, ts: Date.now(), time: new Date().toLocaleString('ru-RU')};
+  last = null;
+  if (sb) {
+    const {error} = await sb.from('deals').insert({data: deal});
+    if (error) { last = deal; alert('Не удалось сохранить: ' + error.message); return; }
+  }
+  deals.push(deal);
+  $('result').hidden = true;
+  showStats();
+  $('nav-history').click();
+};
+$('add').onclick = () => $('nav-history').click();
+$('reset').onclick = () => {
+  document.querySelectorAll('main input').forEach(i => i.value = '');
+  $('result').hidden = true;
+  last = null;
+};
+$('clear').onclick = async () => {
+  if (!confirm('Удалить всю историю?')) return;
+  if (sb) {
+    const {error} = await sb.from('deals').delete().eq('user_id', userId);
+    if (error) return alert('Не удалось удалить: ' + error.message);
+  }
+  deals = [];
+  showStats();
+  drawIncome();
+};
+
+// ---------- Вход по почте ----------
+async function loadDeals() {
+  const {data, error} = await sb.from('deals').select('data').order('created_at');
+  if (error) return alert('Не удалось загрузить историю: ' + error.message);
+  deals = data.map(r => r.data);
+  showStats();
+  drawIncome();
+}
+async function enter(method) {
+  if (!sb) return;
+  $('msg').textContent = 'Подождите…';
+  const {data, error} = await sb.auth[method]({email: $('email').value.trim(), password: $('pass').value});
+  $('msg').textContent = error ? 'Ошибка: ' + error.message
+    : data.session ? '' : 'Отключите Confirm email в настройках Supabase';
+}
+if (SUPABASE_URL) {
+  $('auth').hidden = false;
+  if (!sb) $('msg').textContent = 'Не загрузилась библиотека входа, обновите страницу';
+  $('login').onclick = () => enter('signInWithPassword');
+  $('signup').onclick = () => enter('signUp');
+  $('logout').onclick = () => sb.auth.signOut();
+  sb?.auth.onAuthStateChange((event, session) => {
+    const id = session?.user.id || null;
+    $('auth').hidden = !!id;
+    $('logout').hidden = !id;
+    if (id === userId) return;
+    userId = id;
+    deals = [];
+    last = null;
+    $('result').hidden = true;
+    $('pass').value = '';
+    showStats();
+    drawIncome();
+    if (id) setTimeout(loadDeals);
+  });
+}
+</script>
+</body>
+</html>
